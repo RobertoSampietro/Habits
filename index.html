@@ -109,6 +109,7 @@ $("p").onclick=()=>{off--;render()};
 $("n").onclick=()=>{if(off<0){off++;render()}};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
 render();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script>
 </body>
