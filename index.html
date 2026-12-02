@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Habits">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1412" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Habits</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: dead simple
+   IDEA: a paper week card with 4 rows of dots
+   PICTURE: the dots themselves
+   COLOUR and TYPE: white/black, one green; Inter
+   LAYOUT: one column, nothing else */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1412);--ink:light-dark(#111,#eee);--mut:light-dark(#8a8f8c,#7d8781);--dot:light-dark(#eceeed,#1f2724);--g:light-dark(#1f9d55,#3ccf7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Inter,system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))}
+body{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+h1{font-size:32px;margin:0 0 4px}
+.wk{display:flex;align-items:center;justify-content:space-between;color:var(--mut);font-size:14px;margin-bottom:22px}
+.wk button{font:inherit;color:var(--ink);background:var(--dot);border:0;border-radius:10px;width:40px;height:40px;font-size:20px;cursor:pointer}
+.wk button:disabled{opacity:.3;cursor:default}
+.r{margin-bottom:22px}
+.t{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.t b{font-size:18px}.t span{color:var(--mut);font-variant-numeric:tabular-nums}.t span.ok{color:var(--g);font-weight:700}
+.d{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.d button{aspect-ratio:1;border:2px solid transparent;border-radius:50%;background:var(--dot);color:var(--mut);font:inherit;font-size:12px;cursor:pointer;transition:background .15s}
+.d button.on{background:var(--g);color:#fff}
+.d button.td{border-color:var(--ink)}
+.d button:disabled{opacity:.3;cursor:default}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.ct{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;padding-top:22px;border-top:1px solid var(--dot)}
+.ct div{background:var(--dot);border-radius:16px;padding:14px}
+.ct b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.ct span{font-size:13px;color:var(--mut)}
+.ct .bad b{color:#e5484d}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Habits</h1>
+  <div class="wk"><button id="p" aria-label="Previous week">‹</button><span id="wl"></span><button id="n" aria-label="Next week">›</button></div>
+  <div id="list"></div>
+  <div class="ct">
+    <div><b id="c1">-</b><span>days since first diet day</span></div>
+    <div id="c2w"><b id="c2">-</b><span>extra off-diet days (beyond 2 a week)</span></div>
+  </div>
+</main>
+<script>
+{
+const H=[["s","Sport",3],["d","Diet",5],["c","No coffee",6],["a","No alcohol",7]];
+const L=["M","T","W","T","F","S","S"];
+const FREE=2;
+let log={},t0=null,off=0;
+const $=id=>document.getElementById(id);
+const K=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const P=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d)};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const mon=d=>add(d,-((d.getDay()+6)%7));
+try{const v=JSON.parse(localStorage.getItem("abitudini")||"null");if(v&&typeof v==="object")log=v}catch(e){}
+const on=(k,id)=>(log[k]||"").includes(id);
+
+function counters(t){
+  const ks=Object.keys(log).filter(k=>on(k,"d")).sort();
+  if(!ks.length){$("c1").textContent="-";$("c2").textContent="-";$("c2w").className="";return}
+  const first=P(ks[0]);
+  $("c1").textContent=Math.round((t-first)/864e5)+1;
+  let extra=0;
+  for(let w=mon(first);w<=t;w=add(w,7)){
+    let offd=0;
+    for(let i=0;i<7;i++){const d=add(w,i);if(d<first||d>t)continue;if(!on(K(d),"d")&&d<t)offd++}
+    extra+=Math.max(0,offd-FREE);
+  }
+  $("c2").textContent=extra;$("c2w").className=extra?"bad":"";
+}
+function render(){
+  const t=today(),m0=add(mon(t),off*7),days=[...Array(7)].map((_,i)=>add(m0,i));
+  const f=d=>d.toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+  $("wl").textContent=off===0?"This week":f(days[0])+" - "+f(days[6]);
+  $("n").disabled=off>=0;
+  $("list").innerHTML=H.map(([id,name,tg])=>{
+    const c=days.filter(d=>on(K(d),id)).length;
+    return `<div class="r"><div class="t"><b>${name}</b><span class="${c>=tg?"ok":""}">${c}/${tg}</span></div><div class="d">${days.map((d,i)=>`<button class="${on(K(d),id)?"on":""}${+d===+t?" td":""}" data-k="${K(d)}" data-h="${id}" ${d>t?"disabled":""} aria-label="${name} ${f(d)}">${L[i]}</button>`).join("")}</div></div>`}).join("");
+  counters(t);
+}
+function save(){
+  clearTimeout(t0);
+  t0=setTimeout(()=>{try{localStorage.setItem("abitudini",JSON.stringify(log))}catch(e){}},300);
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-k]");if(!b||b.disabled)return;
+  const k=b.dataset.k,id=b.dataset.h,s=log[k]||"";
+  log[k]=s.includes(id)?s.replace(id,""):s+id;if(!log[k])delete log[k];
+  render();save();
+});
+$("p").onclick=()=>{off--;render()};
+$("n").onclick=()=>{if(off<0){off++;render()}};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+render();
+}
+</script>
+</body>
+</html>
